@@ -53,7 +53,7 @@ cp .env.example .env
 docker compose up -d --build
 ```
 
-访问 http://localhost:8080 。如需修改端口，设置 `WEB_PORT`。
+默认访问地址为 http://localhost:3034 。如需使用其他对外端口，可设置 `WEB_PORT`。
 
 ### 接入 OpenGame MCP（可选但推荐）
 
