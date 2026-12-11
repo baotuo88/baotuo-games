@@ -138,7 +138,11 @@ export class McpClient {
 
   async callTool(name: string, args: Record<string, unknown> = {}): Promise<unknown> {
     await this.ensureStarted();
-    return this.request('tools/call', { name, arguments: args });
+    const result = await this.request('tools/call', { name, arguments: args });
+    if (result?.isError === true) {
+      throw Object.assign(new Error('MCP 工具执行失败'), { status: 502 });
+    }
+    return result;
   }
 
   async stop(): Promise<void> {

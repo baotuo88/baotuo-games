@@ -139,7 +139,7 @@ test('ZIP 上传拒绝路径穿越', async () => {
   form.append('file', new Blob([evilZip()]), 'evil.zip');
   const result = await getJson('/api/skills/upload', { method: 'POST', body: form });
   assert.equal(result.status, 400);
-  assert.match(result.body.error, /非法路径|越界/);
+  assert.deepEqual(result.body, { error: '请求无效或无法处理' });
 });
 
 test('ZIP 上传并预览文件', async () => {
@@ -178,6 +178,36 @@ test('创建游戏草稿（不调用 MCP）', async () => {
   });
   assert.equal(result.status, 201);
   assert.equal(result.body.game.status, 'draft');
+});
+
+test('MCP 发布失败保留草稿，成功重试后才标记 ready', async (t) => {
+  const { config } = await import('../src/config');
+  const { mcpService } = await import('../src/services/mcpService');
+  const enabled = config.mcp.enabled;
+  t.after(() => { config.mcp.enabled = enabled; });
+  config.mcp.enabled = true;
+  t.mock.method(mcpService.client, 'ensureStarted', async () => {});
+  let toolFailed = true;
+  t.mock.method(mcpService.client, 'request', async (method: string, params: { name: string }) => {
+    assert.equal(method, 'tools/call');
+    assert.equal(params.name, 'openmotion_game_publish');
+    return { isError: toolFailed, content: [] };
+  });
+  const created = await getJson('/api/games', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ title: '发布测试', prompt: 'demo' }),
+  });
+  assert.equal(created.status, 201);
+  const path = `/api/games/${created.body.game.id}`;
+  const failed = await getJson(`${path}/publish`, { method: 'POST' });
+  assert.equal(failed.status, 502);
+  const saved = await getJson(path);
+  assert.equal(saved.body.game.status, 'draft');
+  assert.deepEqual(saved.body.game.log, created.body.game.log);
+  toolFailed = false;
+  const retry = await getJson(`${path}/publish`, { method: 'POST' });
+  assert.equal(retry.status, 200);
+  assert.equal(retry.body.game.status, 'ready');
 });
 
 test('诊断接口返回目录可写与计数', async () => {
