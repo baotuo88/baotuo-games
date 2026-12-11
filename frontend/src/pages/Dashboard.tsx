@@ -80,19 +80,19 @@ export default function Dashboard({
           <h3 style={{ marginBottom: 14 }}>快速开始</h3>
           <div className="kv">
             <span>1. 配置 Agent</span>
-            <a href="#/agents">前往配置 →</a>
+            <a href="#/admin/agents">前往配置 →</a>
           </div>
           <div className="kv">
             <span>2. 安装 / 更新 Skills</span>
-            <a href="#/skills">前往管理 →</a>
+            <a href="#/admin/skills">前往管理 →</a>
           </div>
           <div className="kv">
             <span>3. 创建游戏项目</span>
-            <a href="#/games">前往生成 →</a>
+            <a href="#/admin/games">前往生成 →</a>
           </div>
           <div className="kv">
             <span>4. 触发 Docker 镜像构建</span>
-            <a href="#/builds">前往构建 →</a>
+            <a href="#/admin/builds">前往构建 →</a>
           </div>
         </div>
       </div>
@@ -101,7 +101,7 @@ export default function Dashboard({
         <div className="row" style={{ marginBottom: 14 }}>
           <h3>最近游戏</h3>
           <div className="spacer" />
-          <a href="#/games" className="small">
+          <a href="#/admin/games" className="small">
             查看全部 →
           </a>
         </div>

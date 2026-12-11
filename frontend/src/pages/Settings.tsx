@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, getToken, setToken } from '../api';
+import { api } from '../api';
 import { Field, fmtTime, type Notify } from '../components/ui';
 import type { AgentConfig, PlatformSettings } from '../types';
 
@@ -17,7 +17,7 @@ export default function Settings({
   const [runtime, setRuntime] = useState<any>(null);
   const [diagnostics, setDiagnostics] = useState<any>(null);
   const [saving, setSaving] = useState(false);
-  const [token, setTokenValue] = useState(getToken());
+
 
   const load = async () => {
     try {
@@ -52,12 +52,6 @@ export default function Settings({
     } finally {
       setSaving(false);
     }
-  };
-
-  const saveToken = () => {
-    setToken(token.trim());
-    notify(token.trim() ? '令牌已保存到本地浏览器' : '已清除本地令牌，请刷新页面', 'success');
-    if (!token.trim()) window.location.reload();
   };
 
   return (
@@ -193,21 +187,6 @@ export default function Settings({
             <div className="empty">加载中...</div>
           )}
 
-          <h3 style={{ marginTop: 18, marginBottom: 10 }}>本地访问令牌</h3>
-          <p className="muted small" style={{ marginBottom: 10 }}>
-            当服务端启用 ADMIN_TOKEN 时，浏览器需保存相同令牌。令牌仅存储在本机 localStorage。
-          </p>
-          <div className="row">
-            <input
-              type="password"
-              value={token}
-              onChange={(e) => setTokenValue(e.target.value)}
-              placeholder="ADMIN_TOKEN"
-            />
-            <button className="btn" onClick={saveToken}>
-              保存
-            </button>
-          </div>
           {overview?.mcp?.enabled && (
             <div className={`alert ${overview.mcp.running ? '' : 'warn'}`} style={{ marginTop: 14 }}>
               MCP 状态：{overview.mcp.running ? '已连接' : '未连接'}

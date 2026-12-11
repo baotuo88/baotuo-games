@@ -9,7 +9,7 @@
 - **游戏项目**：通过 OpenGame MCP（`openmotion_game_*`）创建工程，Agent 生成开发计划，支持校验、发布、任意 MCP 工具调用与运行日志。
 - **GitHub Actions 自动构建**：后台按钮触发 workflow，构建前后端镜像并推送 GHCR，实时同步运行状态。
 - **Docker Compose 一键部署**：`api` + `web`（Nginx 反向代理与静态托管），数据与 Skills 通过卷持久化。
-- **后台鉴权**：除 `/api/health` 外，除 `/api/health` 外，所有 `/api` 请求均需 Bearer Token；生产环境必须设置 `ADMIN_TOKEN`，缺失时 API 拒绝启动。
+- **工作区与管理员后台**：普通用户登录后在 `#/games` 查看共享项目、使用平台默认 Agent 创建游戏。管理员通过侧栏「管理员后台」或 `#/admin` 管理系统设置、Skills、Agent、MCP、游戏发布和构建。服务端按令牌校验权限。
 
 ## 目录结构
 
@@ -34,7 +34,7 @@ baotu-game/
 
 ### 本地开发
 
-开发环境可不设置 `ADMIN_TOKEN`，但 API 仍要求鉴权；不设置时除健康检查外没有可用的 API 凭据。建议本地也配置随机令牌。
+本地开发时设置随机 `ADMIN_TOKEN` 用于管理员登录。需要开放游戏工作区时，另设独立的 `USER_TOKEN` 并分发给普通用户。同一工作区内的项目和创作提示词由用户共享。
 
 ```bash
 cp .env.example .env
@@ -75,7 +75,8 @@ OPENGAME_DATA_PATH=/opt/opengame-data
 | 变量 | 说明 | 默认 |
 | --- | --- | --- |
 | `PORT` | 后端端口 | `3000` |
-| `ADMIN_TOKEN` | 后台访问令牌；除 `/api/health` 外 API 必须提供 Bearer Token。生产环境必填，缺失则拒绝启动 | 空（仅开发环境可用） |
+| `ADMIN_TOKEN` | 管理员后台令牌，生产环境必填 | 空 |
+| `USER_TOKEN` | 可选的共享游戏工作区令牌，须与管理员令牌不同 | 空（普通用户登录关闭） |
 | `TRUST_PROXY_HOPS` | Express 信任的反向代理跳数；默认不信任代理头，只有在已知可信代理拓扑时设置 | `0` |
 | `DATA_DIR` | 数据目录 | `./data` |
 | `SKILLS_DIR` | Skills 目录 | `./skills` |

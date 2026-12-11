@@ -5,7 +5,7 @@ import type { AgentConfig, GameRecord } from '../types';
 
 const STYLES = ['3d', '2d', 'pixel', 'anime', 'voxel', 'minimal'];
 
-export default function Games({ notify, refreshOverview }: { notify: Notify; refreshOverview: () => void }) {
+export default function Games({ isAdmin, notify, refreshOverview }: { isAdmin: boolean; notify: Notify; refreshOverview: () => void }) {
   const [games, setGames] = useState<GameRecord[]>([]);
   const [agents, setAgents] = useState<AgentConfig[]>([]);
   const [loading, setLoading] = useState(true);
@@ -27,9 +27,12 @@ export default function Games({ notify, refreshOverview }: { notify: Notify; ref
 
   const load = async () => {
     try {
-      const [gameData, agentData] = await Promise.all([api.listGames(), api.listAgents()]);
+      const [gameData, agentData] = await Promise.all([
+        api.listGames(),
+        isAdmin ? api.listAgents() : null,
+      ]);
       setGames(gameData.games as GameRecord[]);
-      setAgents(agentData.agents as AgentConfig[]);
+      setAgents(agentData?.agents ?? []);
     } catch (error) {
       notify(error instanceof Error ? error.message : '加载失败', 'error');
     } finally {
@@ -39,7 +42,7 @@ export default function Games({ notify, refreshOverview }: { notify: Notify; ref
 
   useEffect(() => {
     void load();
-  }, []);
+  }, [isAdmin]);
 
   const create = async () => {
     if (!form.title.trim() || !form.prompt.trim()) {
@@ -51,20 +54,24 @@ export default function Games({ notify, refreshOverview }: { notify: Notify; ref
       const result = await api.createGame({
         title: form.title.trim(),
         prompt: form.prompt.trim(),
-        agentId: form.agentId || undefined,
+        ...(isAdmin && form.agentId ? { agentId: form.agentId } : {}),
         style: form.style,
         playableAd: form.playableAd,
         useMcp: form.useMcp,
       });
-      notify(result.game?.status === 'failed' ? '游戏已创建，但 MCP 调用失败，请查看日志' : '游戏已创建', result.game?.status === 'failed' ? 'error' : 'success');
+      if (result.game?.status === 'failed') {
+        notify(isAdmin ? '游戏已创建，但 MCP 调用失败，请查看日志' : '项目已创建，但游戏生成失败', 'error');
+      } else {
+        notify('游戏已创建', 'success');
+      }
       setShowCreate(false);
       setForm({ title: '', prompt: '', agentId: '', style: '3d', playableAd: false, useMcp: true });
       await load();
-      refreshOverview();
+      if (isAdmin) refreshOverview();
     } catch (error) {
-      notify(error instanceof Error ? error.message : '创建失败', 'error');
+      notify(isAdmin && error instanceof Error ? error.message : '创建失败', 'error');
       await load();
-      refreshOverview();
+      if (isAdmin) refreshOverview();
     } finally {
       setCreating(false);
     }
@@ -140,7 +147,9 @@ export default function Games({ notify, refreshOverview }: { notify: Notify; ref
         <div>
           <div className="page-title">游戏项目</div>
           <div className="page-desc">
-            输入创作提示词，由配置的 Agent 与 OpenGame MCP 生成游戏；随后可校验、发布并产出封面与预告片。
+            {isAdmin
+              ? '输入创作提示词，由配置的 Agent 与 OpenGame MCP 生成游戏；随后可校验、发布并产出封面与预告片。'
+              : '输入创作提示词生成游戏，查看项目详情与进度。'}
           </div>
         </div>
         <button className="btn primary" onClick={() => setShowCreate(true)}>
@@ -159,9 +168,14 @@ export default function Games({ notify, refreshOverview }: { notify: Notify; ref
               <tr>
                 <th>标题</th>
                 <th>状态</th>
-                <th>Agent</th>
-                <th>MCP 游戏 ID</th>
+                {isAdmin ? (
+                  <>
+                    <th>Agent</th>
+                    <th>MCP 游戏 ID</th>
+                  </>
+                ) : <th>创作提示词</th>}
                 <th>创建时间</th>
+                {!isAdmin && <th>更新时间</th>}
                 <th style={{ textAlign: 'right' }}>操作</th>
               </tr>
             </thead>
@@ -175,22 +189,31 @@ export default function Games({ notify, refreshOverview }: { notify: Notify; ref
                   <td>
                     <StatusBadge status={game.status} />
                   </td>
-                  <td className="muted small">
-                    {agents.find((agent) => agent.id === game.agentId)?.name || game.agentId || '-'}
-                  </td>
-                  <td className="mono">{game.mcpGameId || '-'}</td>
+                  {isAdmin ? (
+                    <>
+                      <td className="muted small">
+                        {agents.find((agent) => agent.id === game.agentId)?.name || game.agentId || '-'}
+                      </td>
+                      <td className="mono">{game.mcpGameId || '-'}</td>
+                    </>
+                  ) : <td className="muted small">{game.prompt}</td>}
                   <td className="muted small">{fmtTime(game.createdAt)}</td>
+                  {!isAdmin && <td className="muted small">{fmtTime(game.updatedAt)}</td>}
                   <td>
                     <div className="row" style={{ justifyContent: 'flex-end' }}>
                       <button className="btn sm" onClick={() => void openDetail(game)}>
                         详情
                       </button>
-                      <button className="btn sm" disabled={busy === `${game.id}:validate`} onClick={() => void action(game, 'validate')}>
-                        校验
-                      </button>
-                      <button className="btn sm primary" disabled={busy === `${game.id}:publish`} onClick={() => void action(game, 'publish')}>
-                        发布
-                      </button>
+                      {isAdmin && (
+                        <>
+                          <button className="btn sm" disabled={busy === `${game.id}:validate`} onClick={() => void action(game, 'validate')}>
+                            校验
+                          </button>
+                          <button className="btn sm primary" disabled={busy === `${game.id}:publish`} onClick={() => void action(game, 'publish')}>
+                            发布
+                          </button>
+                        </>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -226,16 +249,18 @@ export default function Games({ notify, refreshOverview }: { notify: Notify; ref
             />
           </Field>
           <div className="grid cols-2">
-            <Field label="使用 Agent" hint="留空则使用系统默认 Agent">
-              <select value={form.agentId} onChange={(e) => setForm({ ...form, agentId: e.target.value })}>
-                <option value="">系统默认</option>
-                {agents.map((agent) => (
-                  <option key={agent.id} value={agent.id}>
-                    {agent.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
+            {isAdmin && (
+              <Field label="使用 Agent" hint="留空则使用系统默认 Agent">
+                <select value={form.agentId} onChange={(e) => setForm({ ...form, agentId: e.target.value })}>
+                  <option value="">系统默认</option>
+                  {agents.map((agent) => (
+                    <option key={agent.id} value={agent.id}>
+                      {agent.name}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
             <Field label="美术风格">
               <select value={form.style} onChange={(e) => setForm({ ...form, style: e.target.value })}>
                 {STYLES.map((style) => (
@@ -263,7 +288,7 @@ export default function Games({ notify, refreshOverview }: { notify: Notify; ref
                 checked={form.useMcp}
                 onChange={(e) => setForm({ ...form, useMcp: e.target.checked })}
               />
-              调用 OpenGame MCP 创建工程
+              {isAdmin ? '调用 OpenGame MCP 创建工程' : '生成游戏工程'}
             </label>
           </div>
         </Modal>
@@ -274,62 +299,78 @@ export default function Games({ notify, refreshOverview }: { notify: Notify; ref
           <div className="row" style={{ marginBottom: 14 }}>
             <StatusBadge status={detail.status} />
             <span className="mono">{detail.id}</span>
-            <div className="spacer" />
-            <select
-              value={detail.status}
-              style={{ width: 130 }}
-              onChange={(e) => void setStatus(detail, e.target.value)}
-            >
-              <option value="draft">draft</option>
-              <option value="building">building</option>
-              <option value="ready">ready</option>
-              <option value="failed">failed</option>
-            </select>
+            {isAdmin && (
+              <>
+                <div className="spacer" />
+                <select
+                  value={detail.status}
+                  style={{ width: 130 }}
+                  onChange={(e) => void setStatus(detail, e.target.value)}
+                >
+                  <option value="draft">draft</option>
+                  <option value="building">building</option>
+                  <option value="ready">ready</option>
+                  <option value="failed">failed</option>
+                </select>
+              </>
+            )}
           </div>
-          <div className="kv">
-            <span>MCP 游戏 ID</span>
-            <span className="mono">{detail.mcpGameId || '-'}</span>
-          </div>
+          {isAdmin && (
+            <div className="kv">
+              <span>MCP 游戏 ID</span>
+              <span className="mono">{detail.mcpGameId || '-'}</span>
+            </div>
+          )}
           <div className="kv">
             <span>创建时间</span>
             <span>{fmtTime(detail.createdAt)}</span>
           </div>
+          {!isAdmin && (
+            <div className="kv">
+              <span>更新时间</span>
+              <span>{fmtTime(detail.updatedAt)}</span>
+            </div>
+          )}
           <div className="field" style={{ marginTop: 14 }}>
             <label>需求提示词</label>
             <div className="pre" style={{ maxHeight: 120 }}>{detail.prompt}</div>
           </div>
-          <div className="field">
-            <label>AI 简报 / 开发计划</label>
-            <div className="pre">{detail.brief || '暂无，创建游戏时会调用 Agent 生成。'}</div>
-          </div>
-          <div className="field">
-            <label>调用 MCP 工具</label>
-            <div className="row">
-              <input value={toolName} onChange={(e) => setToolName(e.target.value)} style={{ flex: 2 }} />
-              <input value={toolArgs} onChange={(e) => setToolArgs(e.target.value)} style={{ flex: 3 }} />
-              <button className="btn" disabled={busy === `${detail.id}:tool`} onClick={() => void callTool(detail)}>
-                调用
-              </button>
-            </div>
-          </div>
-          <div className="field">
-            <label>运行日志</label>
-            <div className="pre" style={{ maxHeight: 200 }}>
-              {detail.log.length ? detail.log.join('\n') : '暂无日志'}
-            </div>
-          </div>
-          <div className="modal-foot">
-            <button className="btn" disabled={busy === `${detail.id}:validate`} onClick={() => void action(detail, 'validate')}>
-              运行校验
-            </button>
-            <button className="btn primary" disabled={busy === `${detail.id}:publish`} onClick={() => void action(detail, 'publish')}>
-              发布游戏
-            </button>
-          </div>
+          {isAdmin && (
+            <>
+              <div className="field">
+                <label>AI 简报 / 开发计划</label>
+                <div className="pre">{detail.brief || '暂无，创建游戏时会调用 Agent 生成。'}</div>
+              </div>
+              <div className="field">
+                <label>调用 MCP 工具</label>
+                <div className="row">
+                  <input value={toolName} onChange={(e) => setToolName(e.target.value)} style={{ flex: 2 }} />
+                  <input value={toolArgs} onChange={(e) => setToolArgs(e.target.value)} style={{ flex: 3 }} />
+                  <button className="btn" disabled={busy === `${detail.id}:tool`} onClick={() => void callTool(detail)}>
+                    调用
+                  </button>
+                </div>
+              </div>
+              <div className="field">
+                <label>运行日志</label>
+                <div className="pre" style={{ maxHeight: 200 }}>
+                  {detail.log?.length ? detail.log.join('\n') : '暂无日志'}
+                </div>
+              </div>
+              <div className="modal-foot">
+                <button className="btn" disabled={busy === `${detail.id}:validate`} onClick={() => void action(detail, 'validate')}>
+                  运行校验
+                </button>
+                <button className="btn primary" disabled={busy === `${detail.id}:publish`} onClick={() => void action(detail, 'publish')}>
+                  发布游戏
+                </button>
+              </div>
+            </>
+          )}
         </Modal>
       )}
 
-      {result && <ResultModal title={result.title} content={result.content} onClose={() => setResult(null)} />}
+      {isAdmin && result && <ResultModal title={result.title} content={result.content} onClose={() => setResult(null)} />}
     </>
   );
 }

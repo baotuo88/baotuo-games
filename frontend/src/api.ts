@@ -45,6 +45,9 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     }
   }
   if (!response.ok) {
+    if (response.status === 401 && path !== '/session' && token === getToken()) {
+      window.dispatchEvent(new Event('session-expired'));
+    }
     throw new ApiError(data?.error || `请求失败 (${response.status})`, response.status);
   }
   return data as T;
@@ -55,6 +58,7 @@ function json(body: unknown): RequestInit {
 }
 
 export const api = {
+  session: () => request<{ role: 'admin' | 'user' }>('/session'),
   health: () => request<{ ok: boolean }>('/health'),
   overview: () => request<any>('/overview'),
   diagnostics: () => request<any>('/diagnostics'),
