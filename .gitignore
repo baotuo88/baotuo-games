@@ -179,8 +179,6 @@
 .agent-teams/
 .npm-cache/
 
-# Docker local build context markers
-**/.dockerignore
 
 # Baotu Game runtime data
 /data/
