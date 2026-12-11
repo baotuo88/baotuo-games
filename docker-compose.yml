@@ -1,10 +1,6 @@
 services:
   api:
-    image: ${IMAGE_PREFIX:-baotu-game}-backend:${TAG:-latest}
-    build:
-      context: ./backend
-    profiles:
-      - local
+    image: ${IMAGE_PREFIX:-ghcr.io/baotuo88/baotuo-games}-backend:${TAG:-latest}
 
     restart: unless-stopped
     env_file:
@@ -27,11 +23,7 @@ services:
       start_period: 20s
 
   web:
-    image: ${IMAGE_PREFIX:-baotu-game}-frontend:${TAG:-latest}
-    build:
-      context: ./frontend
-    profiles:
-      - local
+    image: ${IMAGE_PREFIX:-ghcr.io/baotuo88/baotuo-games}-frontend:${TAG:-latest}
     restart: unless-stopped
     depends_on:
       api:
