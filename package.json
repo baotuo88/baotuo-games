@@ -1,0 +1,20 @@
+{
+  "name": "baotu-game",
+  "version": "1.0.0",
+  "private": true,
+  "description": "宝拓游戏 - AI 游戏创作与发布平台",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace backend & npm run dev --workspace frontend",
+    "build": "npm run build --workspace backend && npm run build --workspace frontend",
+    "start": "npm run start --workspace backend",
+    "typecheck": "npm run typecheck --workspace backend && npm run typecheck --workspace frontend",
+    "test": "npm test --workspace backend"
+  },
+  "engines": {
+    "node": ">=22.17.0"
+  }
+}

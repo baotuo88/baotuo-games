@@ -1,0 +1,217 @@
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { once } from 'node:events';
+import type { AddressInfo } from 'node:net';
+import AdmZip from 'adm-zip';
+
+let base = '';
+let tmpDir = '';
+let server: import('node:http').Server;
+let createApp: () => import('express').Express;
+
+const CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let i = 0; i < 256; i += 1) {
+    let c = i;
+    for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    table[i] = c >>> 0;
+  }
+  return table;
+})();
+
+function crc32(buf: Buffer): number {
+  let crc = 0xffffffff;
+  for (const byte of buf) crc = CRC_TABLE[(crc ^ byte) & 0xff] ^ (crc >>> 8);
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function evilZip(): Buffer {
+  const name = Buffer.from('../../evil.txt');
+  const data = Buffer.from('pwned');
+  const crc = crc32(data);
+
+  const local = Buffer.alloc(30);
+  local.writeUInt32LE(0x04034b50, 0);
+  local.writeUInt16LE(20, 4);
+  local.writeUInt32LE(crc, 14);
+  local.writeUInt32LE(data.length, 18);
+  local.writeUInt32LE(data.length, 22);
+  local.writeUInt16LE(name.length, 26);
+
+  const central = Buffer.alloc(46);
+  central.writeUInt32LE(0x02014b50, 0);
+  central.writeUInt16LE(20, 4);
+  central.writeUInt16LE(20, 6);
+  central.writeUInt32LE(crc, 16);
+  central.writeUInt32LE(data.length, 20);
+  central.writeUInt32LE(data.length, 24);
+  central.writeUInt16LE(name.length, 28);
+
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(1, 8);
+  eocd.writeUInt16LE(1, 10);
+  eocd.writeUInt32LE(central.length + name.length, 12);
+  eocd.writeUInt32LE(local.length + name.length + data.length, 16);
+
+  return Buffer.concat([local, name, data, central, name, eocd]);
+}
+
+function goodZip(): Buffer {
+  const zip = new AdmZip();
+  zip.addFile('SKILL.md', Buffer.from('# Demo Skill\n\nhello baotu\n'));
+  return zip.toBuffer();
+}
+
+before(async () => {
+  tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'baotu-api-test-'));
+  process.env.DATA_DIR = path.join(tmpDir, 'data');
+  process.env.SKILLS_DIR = path.join(tmpDir, 'skills');
+  process.env.ADMIN_TOKEN = 'test-admin-token';
+  process.env.MCP_ENABLED = 'false';
+  process.env.RATE_LIMIT_PER_MINUTE = '0';
+
+  const mod = await import('../src/app');
+  createApp = mod.createApp;
+  const app = createApp();
+  server = app.listen(0);
+  await once(server, 'listening');
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+
+after(async () => {
+  server?.close();
+  await fs.rm(tmpDir, { recursive: true, force: true });
+});
+
+async function getJson(url: string, init?: RequestInit): Promise<{ status: number; body: any }> {
+  const headers = new Headers(init?.headers);
+  if (!headers.has('authorization')) headers.set('authorization', 'Bearer test-admin-token');
+  const response = await fetch(`${base}${url}`, { ...init, headers });
+  const text = await response.text();
+  return { status: response.status, body: text ? JSON.parse(text) : {} };
+}
+
+test('health 返回 ok', async () => {
+  const { status, body } = await getJson('/api/health');
+  assert.equal(status, 200);
+  assert.equal(body.ok, true);
+  assert.equal(body.service, 'baotu-game');
+});
+
+test('创建 Agent 时密钥脱敏', async () => {
+  const created = await getJson('/api/agents', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      name: '测试 Agent',
+      kind: 'openai-compatible',
+      baseUrl: 'https://api.example.com/v1',
+      apiKey: 'sk-super-secret',
+      model: 'demo-model',
+    }),
+  });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.agent.apiKeySet, true);
+  assert.equal(created.body.agent.apiKey, undefined);
+
+  const list = await getJson('/api/agents');
+  assert.equal(list.body.agents.length, 1);
+  assert.equal(JSON.stringify(list.body).includes('sk-super-secret'), false);
+});
+
+test('保存平台设置', async () => {
+  const result = await getJson('/api/settings', {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ skillsSourceRepo: 'nexu-io/opengame', skillsSourceRef: 'skills' }),
+  });
+  assert.equal(result.status, 200);
+  assert.equal(result.body.settings.skillsSourceRepo, 'nexu-io/opengame');
+});
+
+test('ZIP 上传拒绝路径穿越', async () => {
+  const form = new FormData();
+  form.append('name', 'evil-skill');
+  form.append('file', new Blob([evilZip()]), 'evil.zip');
+  const result = await getJson('/api/skills/upload', { method: 'POST', body: form });
+  assert.equal(result.status, 400);
+  assert.match(result.body.error, /非法路径|越界/);
+});
+
+test('ZIP 上传并预览文件', async () => {
+  const form = new FormData();
+  form.append('name', 'demo-skill');
+  form.append('file', new Blob([goodZip()]), 'demo.zip');
+  const upload = await getJson('/api/skills/upload', { method: 'POST', body: form });
+  assert.equal(upload.status, 201);
+  assert.equal(upload.body.skill.name, 'demo-skill');
+
+  const files = await getJson('/api/skills/demo-skill/files');
+  assert.deepEqual(files.body.files, ['SKILL.md']);
+
+  const file = await getJson('/api/skills/demo-skill/file?path=SKILL.md');
+  assert.equal(file.status, 200);
+  assert.match(file.body.content, /hello baotu/);
+});
+
+test('未知 MCP 工具调用被拒绝', async () => {
+  const created = await getJson('/api/games', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ title: '白名单测试', prompt: 'test' }),
+  });
+  const result = await getJson(`/api/games/${created.body.game.id}/call`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tool: 'dangerous_tool' }),
+  });
+  assert.equal(result.status, 400);
+  assert.doesNotMatch(JSON.stringify(result.body), /dangerous_tool/);
+});
+
+test('创建游戏草稿（不调用 MCP）', async () => {
+  const result = await getJson('/api/games', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ title: '测试游戏', prompt: '做一个像素跑酷', useMcp: false }),
+  });
+  assert.equal(result.status, 201);
+  assert.equal(result.body.game.status, 'draft');
+});
+
+test('诊断接口返回目录可写与计数', async () => {
+  const { status, body } = await getJson('/api/diagnostics');
+  assert.equal(status, 200);
+  assert.equal(body.dirs.dataWritable, true);
+  assert.equal(body.dirs.skillsWritable, true);
+  assert.equal(body.counts.skills, 1);
+  assert.ok(body.node.startsWith('v'));
+});
+
+test('ADMIN_TOKEN 启用后拦截未授权请求', async () => {
+  const { config } = await import('../src/config');
+  config.adminToken = 'secret-token';
+  try {
+    const denied = await fetch(`${base}/api/overview`);
+    assert.equal(denied.status, 401);
+
+    const allowed = await getJson('/api/overview', {
+      headers: { authorization: 'Bearer secret-token' },
+    });
+    assert.equal(allowed.status, 200);
+
+    const health = await getJson('/api/health');
+    assert.equal(health.status, 200);
+    const noToken = await fetch(`${base}/api/overview`);
+    assert.equal(noToken.status, 401);
+    config.adminToken = '';
+    const failClosed = await fetch(`${base}/api/overview`, {
+      headers: { authorization: 'Bearer test-admin-token' },
+    });
+    assert.equal(failClosed.status, 401);
+    config.adminToken = 'secret-token';
+  } finally {
+    config.adminToken = '';
+  }
+});
