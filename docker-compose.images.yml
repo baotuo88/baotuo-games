@@ -1,5 +1,9 @@
 services:
   api:
     image: ${IMAGE_PREFIX:-ghcr.io/baotuo88/baotuo-games}-backend:${TAG:-latest}
+    build: null
+    profiles: []
   web:
     image: ${IMAGE_PREFIX:-ghcr.io/baotuo88/baotuo-games}-frontend:${TAG:-latest}
+    build: null
+    profiles: []
