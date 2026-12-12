@@ -71,6 +71,7 @@ before(async () => {
   process.env.DATA_DIR = path.join(tmpDir, 'data');
   process.env.SKILLS_DIR = path.join(tmpDir, 'skills');
   process.env.ADMIN_TOKEN = 'test-admin-token';
+  process.env.USER_TOKEN = 'workspace-test';
   process.env.MCP_ENABLED = 'false';
   process.env.RATE_LIMIT_PER_MINUTE = '0';
 
@@ -217,6 +218,30 @@ test('诊断接口返回目录可写与计数', async () => {
   assert.equal(body.dirs.skillsWritable, true);
   assert.equal(body.counts.skills, 1);
   assert.ok(body.node.startsWith('v'));
+});
+
+test('普通用户只访问共享工作区，系统与 Skills 配置仅对管理员开放', async () => {
+  const headers = { authorization: 'Bearer workspace-test' };
+  assert.deepEqual((await getJson('/api/session', { headers })).body, { role: 'user' });
+  assert.deepEqual((await getJson('/api/session')).body, { role: 'admin' });
+  for (const path of ['settings', 'skills', 'agents', 'overview', 'diagnostics', 'mcp/status', 'builds']) {
+    assert.equal((await getJson(`/api/${path}`, { headers })).status, 403, path);
+  }
+  assert.equal((await getJson('/api/settings', { headers, method: 'PUT' })).status, 403);
+  assert.equal((await getJson('/api/skills/upload', { headers, method: 'POST' })).status, 403);
+  assert.equal((await getJson('/api/skills')).status, 200);
+  const result = await getJson('/api/games', {
+    method: 'POST', headers: { ...headers, 'content-type': 'application/json' },
+    body: JSON.stringify({ title: '共享草稿', prompt: '种花', agentId: 'custom' }),
+  });
+  assert.equal(result.status, 201);
+  const url = `/api/games/${result.body.game.id}`;
+  assert.deepEqual(Object.keys(result.body.game).sort(), ['createdAt','id','prompt','status','title','updatedAt']);
+  assert.deepEqual((await getJson(url, { headers })).body.game, result.body.game);
+  assert.notEqual((await getJson(url)).body.game.agentId, 'custom');
+  for (const action of ['publish', 'call', 'status', 'validate']) {
+    assert.equal((await getJson(`${url}/${action}`, { headers, method: 'POST' })).status, 403);
+  }
 });
 
 test('ADMIN_TOKEN 启用后拦截未授权请求', async () => {

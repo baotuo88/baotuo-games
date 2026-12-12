@@ -3,7 +3,7 @@ import path from 'node:path';
 import express, { type Express } from 'express';
 import cors from 'cors';
 import { config, ensureRuntimeDirs } from './config';
-import { authMiddleware } from './middleware/auth';
+import { authMiddleware, requireAdmin } from './middleware/auth';
 import { errorHandler, notFound } from './middleware/error';
 import { rateLimit, requestLogger, securityHeaders } from './middleware/security';
 import { agentStore, buildStore, gameStore, skillStore } from './store';
@@ -12,7 +12,7 @@ import { buildService } from './services/buildService';
 import agentsRouter from './routes/agents';
 import skillsRouter from './routes/skills';
 import mcpRouter from './routes/mcp';
-import gamesRouter from './routes/games';
+import gamesRouter, { workspaceRouter } from './routes/games';
 import buildsRouter from './routes/builds';
 import settingsRouter from './routes/settings';
 
@@ -37,6 +37,9 @@ export function createApp(): Express {
   if (config.nodeEnv === 'production' && !config.adminToken) {
     throw new Error('生产环境必须配置 ADMIN_TOKEN');
   }
+  if (config.userToken && config.userToken === config.adminToken) {
+    throw new Error('USER_TOKEN 必须与 ADMIN_TOKEN 不同');
+  }
   ensureRuntimeDirs();
   const app = express();
 
@@ -50,17 +53,22 @@ export function createApp(): Express {
       credentials: true,
     }),
   );
-  app.use(express.json({ limit: '8mb' }));
   app.use(requestLogger);
 
   const api = express.Router();
   api.use(rateLimit);
-  api.use(authMiddleware);
 
   api.get('/health', (_req, res) => {
     res.json({ ok: true, service: 'baotu-game', time: new Date().toISOString() });
   });
 
+  api.use(authMiddleware);
+  api.use(express.json({ limit: '8mb' }));
+  api.get('/session', (_req, res) => res.json({ role: res.locals.role }));
+  api.use('/games', workspaceRouter);
+
+  // Workspace access is opt-in. All remaining API handlers require an administrator.
+  api.use(requireAdmin);
   api.get('/diagnostics', async (_req, res, next) => {
     try {
       const [agents, skills, games, builds] = await Promise.all([

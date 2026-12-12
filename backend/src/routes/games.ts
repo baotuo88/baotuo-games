@@ -1,39 +1,55 @@
 import { Router } from 'express';
 import { asyncHandler } from '../util/async';
 import { gameService, type CreateGameInput } from '../services/gameService';
+import type { GameRecord } from '../types';
 
+function gameSummary({ id, title, prompt, status, createdAt, updatedAt }: GameRecord) {
+  return { id, title, prompt, status, createdAt, updatedAt };
+}
+
+export const workspaceRouter = Router();
 const router = Router();
 const STATUSES = ['draft', 'building', 'ready', 'failed'];
 
-router.get(
+workspaceRouter.get(
   '/',
   asyncHandler(async (_req, res) => {
-    res.json({ games: await gameService.list() });
+    const games = await gameService.list();
+    res.json({ games: res.locals.role === 'admin' ? games : games.map(gameSummary) });
   }),
 );
 
-router.post(
+workspaceRouter.post(
   '/',
   asyncHandler(async (req, res) => {
     const body = req.body as CreateGameInput & { useMcp?: boolean };
-    if (body.useMcp) {
+    const admin = res.locals.role === 'admin';
+    const input = admin ? body : {
+      title: body.title,
+      prompt: body.prompt,
+      style: typeof body.style === 'string' ? body.style : undefined,
+      playableAd: body.playableAd === true,
+    };
+    let game: GameRecord;
+    if (admin ? body.useMcp : body.useMcp === true) {
       try {
-        const game = await gameService.createWithMcp(body);
-        res.status(201).json({ game });
+        game = await gameService.createWithMcp(input);
       } catch (error) {
-        const game = (error as { game?: unknown }).game;
+        const failed = (error as { game?: GameRecord } | null)?.game;
         res.status(502).json({
-          error: error instanceof Error ? error.message : String(error),
-          game,
+          error: admin ? (error instanceof Error ? error.message : String(error)) : '游戏创建失败',
+          game: admin || !failed ? failed : gameSummary(failed),
         });
+        return;
       }
-      return;
+    } else {
+      game = await gameService.create(input);
     }
-    res.status(201).json({ game: await gameService.create(body) });
+    res.status(201).json({ game: admin ? game : gameSummary(game) });
   }),
 );
 
-router.get(
+workspaceRouter.get(
   '/:id',
   asyncHandler(async (req, res) => {
     const game = await gameService.get(req.params.id);
@@ -41,7 +57,7 @@ router.get(
       res.status(404).json({ error: '游戏不存在' });
       return;
     }
-    res.json({ game });
+    res.json({ game: res.locals.role === 'admin' ? game : gameSummary(game) });
   }),
 );
 

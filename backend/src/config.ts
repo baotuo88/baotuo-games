@@ -32,6 +32,7 @@ export const config = {
   port: Number(process.env.PORT || 3000),
   nodeEnv: process.env.NODE_ENV || 'development',
   adminToken: process.env.ADMIN_TOKEN || '',
+  userToken: process.env.USER_TOKEN || '',
   dataDir: resolveDir(process.env.DATA_DIR, './data'),
   skillsDir: resolveDir(process.env.SKILLS_DIR, './skills'),
   corsOrigins: (process.env.CORS_ORIGINS || '')
