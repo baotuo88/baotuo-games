@@ -1,0 +1,16 @@
+.stat-value { color: var(--accent); font-variant-numeric: tabular-nums; }
+.main > .grid.cols-2 { gap: 16px; margin-top: 16px !important; }
+.library-panel:last-child .table td:first-child > :first-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; word-break: break-word; }
+@media(max-width:760px) { .optional-col { display: none; } .library-panel:last-child .table td:first-child { min-width: 0; } }
+.main > .grid.cols-2 > .library-panel .library-panel-head { margin-bottom: 9px; }
+.recent-all { float: right; margin-top: -48px; font-size: 12px; }
+@media(max-width:760px) { .recent-all { margin-top: -42px; } }
+.main > .grid.cols-2 .kv { align-items: flex-start; }
+.main > .grid.cols-2 .kv span:last-child { font-size: 13px; }
+.main > .grid.cols-2 .kv a { font-size: 13px; font-weight: 550; white-space: nowrap; }
+.main > .grid.cols-2 .alert { margin-top: 12px; }
+@media(max-width:760px) {
+  .main > .grid.cols-2 { margin-top: 12px !important; }
+  .main > .grid.cols-2 > .card { padding: 18px; }
+  .stat-value { font-size: 27px; }
+}

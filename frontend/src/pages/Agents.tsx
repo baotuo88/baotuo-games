@@ -1,3 +1,5 @@
+import { Plus, ShieldCheck, MessagesSquare, Pencil, FlaskConical, Trash2 } from 'lucide-react';
+import { LibraryAction, LibraryButton, LibraryPanel } from '../components/LibraryAction';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { Empty, Field, Modal, ResultModal, fmtTime, type Notify } from '../components/ui';
@@ -40,6 +42,7 @@ export default function Agents({ notify, refreshOverview }: { notify: Notify; re
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<AgentConfig | null>(null);
   const [testing, setTesting] = useState<string | null>(null);
   const [result, setResult] = useState<{ title: string; content: string } | null>(null);
   const [chatAgent, setChatAgent] = useState<AgentConfig | null>(null);
@@ -121,7 +124,7 @@ export default function Agents({ notify, refreshOverview }: { notify: Notify; re
   };
 
   const remove = async (agent: AgentConfig) => {
-    if (!window.confirm(`确认删除 Agent「${agent.name}」？`)) return;
+    setPendingDelete(null);
     try {
       await api.deleteAgent(agent.id);
       notify('已删除', 'success');
@@ -176,12 +179,10 @@ export default function Agents({ notify, refreshOverview }: { notify: Notify; re
             配置驱动游戏生成的模型或本地 CLI。API Key 仅保存在服务端数据目录，接口返回时自动脱敏。
           </div>
         </div>
-        <button className="btn primary" onClick={openCreate}>
-          新增 Agent
-        </button>
+        <LibraryButton title="新增 Agent" tone="primary" onClick={openCreate}><Plus />新增 Agent</LibraryButton>
       </div>
 
-      <div className="card">
+      <LibraryPanel id="agents-list" title="已配置的 Agent" icon={ShieldCheck} count={agents.length} action={{label:"新增 Agent",run:openCreate}}>
         {loading ? (
           <Empty text="加载中..." />
         ) : agents.length === 0 ? (
@@ -215,18 +216,12 @@ export default function Agents({ notify, refreshOverview }: { notify: Notify; re
                   <td className="muted small">{fmtTime(agent.updatedAt)}</td>
                   <td>
                     <div className="row" style={{ justifyContent: 'flex-end' }}>
-                      <button className="btn sm" disabled={testing === agent.id} onClick={() => void test(agent)}>
-                        {testing === agent.id ? '测试中...' : '测试'}
-                      </button>
-                      <button className="btn sm" onClick={() => openChat(agent)}>
-                        对话
-                      </button>
-                      <button className="btn sm" onClick={() => openEdit(agent)}>
-                        编辑
-                      </button>
-                      <button className="btn sm danger" onClick={() => void remove(agent)}>
-                        删除
-                      </button>
+                      <LibraryAction label={`测试 ${agent.name}`} onClick={() => void test(agent)} tone="secondary">
+                        <FlaskConical size={14}/>{testing === agent.id ? '测试中…' : '测试'}
+                      </LibraryAction>
+                      <LibraryButton title={`与 ${agent.name} 对话`} tone="secondary" onClick={() => openChat(agent)}><MessagesSquare />对话</LibraryButton>
+                      <LibraryButton title={`编辑 ${agent.name}`} tone="secondary" onClick={() => openEdit(agent)}><Pencil />编辑</LibraryButton>
+                      <LibraryButton title={`删除 Agent ${agent.name}`} tone="secondary" onClick={() => setPendingDelete(agent)}>删除</LibraryButton>
                     </div>
                   </td>
                 </tr>
@@ -234,7 +229,9 @@ export default function Agents({ notify, refreshOverview }: { notify: Notify; re
             </tbody>
           </table>
         )}
-      </div>
+      </LibraryPanel>
+
+      {pendingDelete && <Modal title="删除 Agent" onClose={() => setPendingDelete(null)} footer={<><button className="btn" onClick={() => setPendingDelete(null)}>取消</button><button className="btn danger" onClick={() => void remove(pendingDelete)}><Trash2 size={15}/>确认删除</button></>}><p>确定删除 Agent「{pendingDelete.name}」？此操作不可撤销。</p></Modal>}
 
       {showForm && (
         <Modal

@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { FolderOpen, X } from 'lucide-react';
+import { useEffect, useRef, useId } from 'react';
 import type { ReactNode } from 'react';
 
 export type Notify = (message: string, type?: 'success' | 'error' | 'info') => void;
@@ -16,28 +17,28 @@ export function Modal({
   footer?: ReactNode;
   width?: number;
 }) {
-  const titleId = useRef(`modal-title-${Math.random().toString(36).slice(2)}`).current;
-  const modalRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const modalRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    const previous = document.activeElement as HTMLElement | null;
-    modalRef.current?.focus();
-    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', onKeyDown);
-    return () => { document.removeEventListener('keydown', onKeyDown); previous?.focus(); };
-  }, [onClose]);
+    const dialog = modalRef.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
   return (
-    <div className="modal-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <div className="modal" ref={modalRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} style={width ? { width } : undefined}>
-        <div className="modal-head">
-          <div className="modal-title" id={titleId}>{title}</div>
-          <button className="btn sm ghost" onClick={onClose} type="button">
-            关闭
-          </button>
-        </div>
-        {children}
-        {footer && <div className="modal-foot">{footer}</div>}
+    <dialog className="modal" ref={modalRef} aria-labelledby={titleId} style={{ width }}
+      onCancel={event => { event.preventDefault(); onClose(); }}
+      onClick={event => {
+        if (event.target !== event.currentTarget) return;
+        const box = event.currentTarget.getBoundingClientRect();
+        if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) onClose();
+      }}>
+      <div className="modal-head">
+        <h2 className="modal-title" id={titleId}>{title}</h2>
+        <button className="icon-btn" aria-label="关闭" onClick={onClose} type="button"><X /></button>
       </div>
-    </div>
+      {children}
+      {footer && <div className="modal-foot">{footer}</div>}
+    </dialog>
   );
 }
 
@@ -77,7 +78,7 @@ export function StatusBadge({ status }: { status: string }) {
 }
 
 export function Empty({ text }: { text: string }) {
-  return <div className="empty">{text}</div>;
+  return <div className="empty"><FolderOpen size={29} />{text}</div>;
 }
 
 export function ResultModal({

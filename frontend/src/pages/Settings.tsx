@@ -1,3 +1,4 @@
+import { Save } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { Field, fmtTime, type Notify } from '../components/ui';
@@ -62,7 +63,7 @@ export default function Settings({
           <div className="page-desc">配置默认 Agent、Skills 来源与运行环境信息。敏感变量请通过 .env 管理。</div>
         </div>
         <button className="btn primary" disabled={saving || !settings} onClick={() => void save()}>
-          {saving ? '保存中...' : '保存设置'}
+          <Save /> {saving ? '保存中...' : '保存设置'}
         </button>
       </div>
 
@@ -162,7 +163,7 @@ export default function Settings({
               </div>
               <div className="kv">
                 <span>运行时长</span>
-                <span>{Math.floor(diagnostics.uptimeSeconds)} 秒</span>
+                <span>{Math.floor(diagnostics.uptimeSec)} 秒</span>
               </div>
               <div className="kv">
                 <span>数据目录可写</span>

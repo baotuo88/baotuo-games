@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
-import { Empty, Field, Modal, ResultModal, StatusBadge, fmtTime, type Notify } from '../components/ui';
+import ProjectLibrary from '../components/ProjectLibrary';
+import { Field, Modal, ResultModal, StatusBadge, fmtTime, type Notify } from '../components/ui';
 import type { AgentConfig, GameRecord } from '../types';
 
 const STYLES = ['3d', '2d', 'pixel', 'anime', 'voxel', 'minimal'];
@@ -12,6 +13,7 @@ export default function Games({ isAdmin, notify, refreshOverview }: { isAdmin: b
   const [showCreate, setShowCreate] = useState(false);
   const [detail, setDetail] = useState<GameRecord | null>(null);
   const [creating, setCreating] = useState(false);
+  const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [result, setResult] = useState<{ title: string; content: string } | null>(null);
   const [toolName, setToolName] = useState('openmotion_game_validate');
@@ -46,6 +48,7 @@ export default function Games({ isAdmin, notify, refreshOverview }: { isAdmin: b
 
   const create = async () => {
     if (!form.title.trim() || !form.prompt.trim()) {
+      setFormError('请填写标题与创作提示词');
       notify('请填写标题与创作提示词', 'error');
       return;
     }
@@ -59,6 +62,7 @@ export default function Games({ isAdmin, notify, refreshOverview }: { isAdmin: b
         playableAd: form.playableAd,
         useMcp: form.useMcp,
       });
+      setFormError('');
       if (result.game?.status === 'failed') {
         notify(isAdmin ? '游戏已创建，但 MCP 调用失败，请查看日志' : '项目已创建，但游戏生成失败', 'error');
       } else {
@@ -81,7 +85,7 @@ export default function Games({ isAdmin, notify, refreshOverview }: { isAdmin: b
     setDetail(game);
     try {
       const data = await api.getGame(game.id);
-      setDetail(data.game);
+      setDetail(current => current?.id === game.id ? data.game : current);
     } catch {
       // 使用列表中的数据即可
     }
@@ -143,85 +147,17 @@ export default function Games({ isAdmin, notify, refreshOverview }: { isAdmin: b
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <div className="page-title">游戏项目</div>
-          <div className="page-desc">
-            {isAdmin
-              ? '输入创作提示词，由配置的 Agent 与 OpenGame MCP 生成游戏；随后可校验、发布并产出封面与预告片。'
-              : '输入创作提示词生成游戏，查看项目详情与进度。'}
-          </div>
-        </div>
-        <button className="btn primary" onClick={() => setShowCreate(true)}>
-          创建游戏
-        </button>
-      </div>
-
-      <div className="card">
-        {loading ? (
-          <Empty text="加载中..." />
-        ) : games.length === 0 ? (
-          <Empty text="还没有游戏项目，点击「创建游戏」开始。" />
-        ) : (
-          <table className="table">
-            <thead>
-              <tr>
-                <th>标题</th>
-                <th>状态</th>
-                {isAdmin ? (
-                  <>
-                    <th>Agent</th>
-                    <th>MCP 游戏 ID</th>
-                  </>
-                ) : <th>创作提示词</th>}
-                <th>创建时间</th>
-                {!isAdmin && <th>更新时间</th>}
-                <th style={{ textAlign: 'right' }}>操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {games.map((game) => (
-                <tr key={game.id}>
-                  <td>
-                    <div style={{ fontWeight: 600 }}>{game.title}</div>
-                    <div className="mono">{game.id}</div>
-                  </td>
-                  <td>
-                    <StatusBadge status={game.status} />
-                  </td>
-                  {isAdmin ? (
-                    <>
-                      <td className="muted small">
-                        {agents.find((agent) => agent.id === game.agentId)?.name || game.agentId || '-'}
-                      </td>
-                      <td className="mono">{game.mcpGameId || '-'}</td>
-                    </>
-                  ) : <td className="muted small">{game.prompt}</td>}
-                  <td className="muted small">{fmtTime(game.createdAt)}</td>
-                  {!isAdmin && <td className="muted small">{fmtTime(game.updatedAt)}</td>}
-                  <td>
-                    <div className="row" style={{ justifyContent: 'flex-end' }}>
-                      <button className="btn sm" onClick={() => void openDetail(game)}>
-                        详情
-                      </button>
-                      {isAdmin && (
-                        <>
-                          <button className="btn sm" disabled={busy === `${game.id}:validate`} onClick={() => void action(game, 'validate')}>
-                            校验
-                          </button>
-                          <button className="btn sm primary" disabled={busy === `${game.id}:publish`} onClick={() => void action(game, 'publish')}>
-                            发布
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+      <ProjectLibrary games={games} loading={loading} admin={isAdmin} open={openDetail}
+        create={idea => {
+          setForm({ title: idea?.title ?? '', prompt: idea?.prompt ?? '', style: idea?.style ?? '3d', agentId: '', playableAd: false, useMcp: true });
+          setShowCreate(true);
+        }}
+        actions={game => <div className="project-actions">
+          <span className="small muted">{agents.find(agent => agent.id === game.agentId)?.name || '默认 Agent'}</span>
+          <button className="btn sm" disabled={!!busy} onClick={() => void action(game, 'validate')}>校验</button>
+          <button className="btn sm primary" disabled={!!busy} onClick={() => void action(game, 'publish')}>发布</button>
+        </div>}
+      />
 
       {showCreate && (
         <Modal
@@ -233,19 +169,20 @@ export default function Games({ isAdmin, notify, refreshOverview }: { isAdmin: b
                 取消
               </button>
               <button className="btn primary" disabled={creating} onClick={() => void create()}>
-                {creating ? '生成中...' : '开始生成'}
+                {creating ? '创建中…' : form.useMcp ? '开始生成' : '保存草稿'}
               </button>
             </>
           }
         >
+          {formError && <p role="alert" className="alert error" style={{ marginBottom: 16 }}>{formError}</p>}
           <Field label="游戏标题">
-            <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="雾隐竹林·武侠对决" />
+            <input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="例如：星海列车" />
           </Field>
           <Field label="创作提示词">
             <textarea
               value={form.prompt}
               onChange={(e) => setForm({ ...form, prompt: e.target.value })}
-              placeholder="创建一款 3D 武侠 BOSS 对决游戏，含格挡、闪避无敌帧与两阶段 BOSS..."
+              placeholder="描述游戏世界、核心玩法和通关目标…"
             />
           </Field>
           <div className="grid cols-2">

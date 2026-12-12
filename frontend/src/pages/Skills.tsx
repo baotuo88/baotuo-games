@@ -1,3 +1,5 @@
+import { Boxes, Cpu, Github, Upload, RefreshCw, RotateCw, Wrench } from 'lucide-react';
+import { LibraryButton, LibraryPanel } from '../components/LibraryAction';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { Empty, Field, Modal, fmtTime, type Notify } from '../components/ui';
@@ -195,31 +197,20 @@ export default function Skills({ notify, refreshOverview }: { notify: Notify; re
           </div>
         </div>
         <div className="row">
-          <button className="btn" disabled={busy === 'check'} onClick={() => void check()}>
-            {busy === 'check' ? '检查中...' : '检查更新'}
-          </button>
-          <button className="btn" onClick={() => setShowUpload(true)}>
-            上传 ZIP
-          </button>
-          <button className="btn primary" onClick={() => setShowInstall(true)}>
-            从 GitHub 安装
-          </button>
+          <LibraryButton title="检查 Skills 更新" tone="secondary" onClick={() => void check()}><RefreshCw />{busy === 'check' ? '检查中…' : '检查更新'}</LibraryButton>
+          <LibraryButton title="上传 Skill ZIP" tone="secondary" onClick={() => setShowUpload(true)}><Upload />上传 ZIP</LibraryButton>
+          <LibraryButton title="从 GitHub 安装 Skill" tone="primary" onClick={() => setShowInstall(true)}><Github />从 GitHub 安装</LibraryButton>
         </div>
       </div>
 
-      <div className="card">
+      <LibraryPanel id="mcp-status" title="MCP 服务" icon={Cpu}>
         <div className="row" style={{ marginBottom: 14 }}>
-          <h3>MCP 服务</h3>
           <span className={`badge ${mcp?.running ? 'success' : mcp?.enabled ? 'danger' : ''}`}>
             {mcp?.enabled ? (mcp?.running ? '在线' : '离线') : '未启用'}
           </span>
           <div className="spacer" />
-          <button className="btn sm" disabled={busy === 'mcp'} onClick={() => void reloadMcp()}>
-            重载 MCP
-          </button>
-          <button className="btn sm" disabled={busy === 'tools'} onClick={() => void loadTools()}>
-            查看工具
-          </button>
+          <LibraryButton title="重载 MCP 服务" tone="secondary" onClick={() => void reloadMcp()}><RotateCw />重载 MCP</LibraryButton>
+          <LibraryButton title="查看 MCP 工具" tone="secondary" onClick={() => void loadTools()}><Wrench />查看工具</LibraryButton>
         </div>
         {mcp?.error && <div className="alert error">{mcp.error}</div>}
         {!mcp?.enabled && (
@@ -237,9 +228,9 @@ export default function Skills({ notify, refreshOverview }: { notify: Notify; re
             ))}
           </div>
         )}
-      </div>
+      </LibraryPanel>
 
-      <div className="card">
+      <LibraryPanel id="skill-library" title="已安装的 Skills" icon={Boxes} count={skills.length} action={{label:"从 GitHub 安装",run:()=>setShowInstall(true)}}>
         {loading ? (
           <Empty text="加载中..." />
         ) : skills.length === 0 ? (
@@ -272,13 +263,11 @@ export default function Skills({ notify, refreshOverview }: { notify: Notify; re
                   <td className="muted small">{fmtTime(skill.updatedAt)}</td>
                   <td>
                     <div className="row" style={{ justifyContent: 'flex-end' }}>
-                      <button className="btn sm" onClick={() => void openDetail(skill)}>
-                        查看
-                      </button>
+                      <LibraryButton title={`查看 Skill ${skill.name}`} tone="secondary" onClick={() => void openDetail(skill)}>查看</LibraryButton>
                       {skill.source === 'github' ? (
-                        <button className="btn sm primary" disabled={busy === skill.name} onClick={() => void update(skill)}>
-                          {busy === skill.name ? '更新中...' : '更新'}
-                        </button>
+                        <LibraryButton title={`更新 Skill ${skill.name}`} tone="primary" onClick={() => void update(skill)}>
+                          {busy === skill.name ? '更新中…' : '更新'}
+                        </LibraryButton>
                       ) : (
                         <span className="muted small">请重新上传</span>
                       )}
@@ -289,7 +278,7 @@ export default function Skills({ notify, refreshOverview }: { notify: Notify; re
             </tbody>
           </table>
         )}
-      </div>
+      </LibraryPanel>
 
       {showInstall && (
         <Modal
@@ -300,9 +289,9 @@ export default function Skills({ notify, refreshOverview }: { notify: Notify; re
               <button className="btn" onClick={() => setShowInstall(false)}>
                 取消
               </button>
-              <button className="btn primary" disabled={busy === 'install'} onClick={() => void install()}>
-                {busy === 'install' ? '安装中...' : '开始安装'}
-              </button>
+              <LibraryButton title="开始安装 Skill" tone="primary" onClick={() => void install()}>
+                {busy === 'install' ? '安装中…' : '开始安装'}
+              </LibraryButton>
             </>
           }
         >
@@ -332,9 +321,9 @@ export default function Skills({ notify, refreshOverview }: { notify: Notify; re
               <button className="btn" onClick={() => setShowUpload(false)}>
                 取消
               </button>
-              <button className="btn primary" disabled={busy === 'upload'} onClick={() => void upload()}>
-                {busy === 'upload' ? '上传中...' : '上传'}
-              </button>
+              <LibraryButton title="上传 Skill 压缩包" tone="primary" onClick={() => void upload()}>
+                {busy === 'upload' ? '上传中…' : '上传'}
+              </LibraryButton>
             </>
           }
         >
@@ -349,20 +338,20 @@ export default function Skills({ notify, refreshOverview }: { notify: Notify; re
 
       {detail && (
         <Modal title={`Skill 文件 · ${detail.name}`} width={860} onClose={() => setDetail(null)}>
-          <div style={{ display: 'grid', gridTemplateColumns: '220px 1fr', gap: 14 }}>
+          <div className="file-list">
             <div className="card" style={{ padding: 10, maxHeight: 460, overflow: 'auto' }}>
               {detail.files.length === 0 ? (
                 <div className="muted small">无文件</div>
               ) : (
                 detail.files.map((file) => (
-                  <div
+                  <button type="button"
                     key={file}
                     className={`nav-item ${detail.selected === file ? 'active' : ''}`}
                     style={{ padding: '6px 8px', fontSize: 12 }}
                     onClick={() => void loadSkillFile(detail.name, file)}
                   >
                     {file}
-                  </div>
+                  </button>
                 ))
               )}
             </div>

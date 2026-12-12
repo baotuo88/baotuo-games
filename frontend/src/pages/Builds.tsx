@@ -1,3 +1,5 @@
+import { Hammer, History, Rocket, RefreshCw } from 'lucide-react';
+import { LibraryAction, LibraryPanel } from '../components/LibraryAction';
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { Empty, Field, StatusBadge, fmtTime, type Notify } from '../components/ui';
@@ -82,14 +84,11 @@ export default function Builds({ notify, refreshOverview }: { notify: Notify; re
           </div>
         </div>
         <div className="row">
-          <button className="btn" disabled={busy === 'sync'} onClick={() => void sync()}>
-            同步状态
-          </button>
+          <LibraryAction label="同步构建状态" tone="secondary" onClick={() => void sync()}><RefreshCw />同步状态</LibraryAction>
         </div>
       </div>
 
-      <div className="card">
-        <h3 style={{ marginBottom: 14 }}>构建配置</h3>
+      <LibraryPanel id="build-settings" title="构建配置" icon={Hammer}>
         {config ? (
           <>
             <div className="kv">
@@ -117,10 +116,9 @@ export default function Builds({ notify, refreshOverview }: { notify: Notify; re
         ) : (
           <Empty text="加载中..." />
         )}
-      </div>
+      </LibraryPanel>
 
-      <div className="card">
-        <h3 style={{ marginBottom: 14 }}>触发构建</h3>
+      <LibraryPanel id="build-trigger" title="触发构建" icon={Rocket}>
         <div className="grid cols-2">
           <Field label="构建说明">
             <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="例如：发布 v1.2.0" />
@@ -132,12 +130,9 @@ export default function Builds({ notify, refreshOverview }: { notify: Notify; re
         <button className="btn primary" disabled={busy === 'dispatch' || !config?.configured} onClick={() => void dispatch()}>
           {busy === 'dispatch' ? '触发中...' : '触发 GitHub Actions'}
         </button>
-      </div>
+      </LibraryPanel>
 
-      <div className="card">
-        <div className="row" style={{ marginBottom: 14 }}>
-          <h3>构建记录</h3>
-        </div>
+      <LibraryPanel id="build-history" title="构建记录" icon={History} count={builds.length}>
         {loading ? (
           <Empty text="加载中..." />
         ) : builds.length === 0 ? (
@@ -176,11 +171,10 @@ export default function Builds({ notify, refreshOverview }: { notify: Notify; re
             </tbody>
           </table>
         )}
-      </div>
+      </LibraryPanel>
 
       {runs.length > 0 && (
-        <div className="card">
-          <h3 style={{ marginBottom: 14 }}>最近 Workflow 运行</h3>
+        <LibraryPanel id="recent-workflows" title="最近 Workflow 运行" icon={History} count={runs.length}>
           <table className="table">
             <thead>
               <tr>
@@ -207,7 +201,7 @@ export default function Builds({ notify, refreshOverview }: { notify: Notify; re
               ))}
             </tbody>
           </table>
-        </div>
+        </LibraryPanel>
       )}
     </>
   );

@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ApiError, api, getToken, setToken } from './api';
 import type { Notify } from './components/ui';
+import { Brand, Login } from './components/Studio';
+import { LayoutDashboard, Bot, Boxes, Gamepad2, Hammer, Settings2, Shield, LogOut } from 'lucide-react';
 import Dashboard from './pages/Dashboard';
 import Agents from './pages/Agents';
 import Skills from './pages/Skills';
@@ -9,6 +12,7 @@ import Builds from './pages/Builds';
 import Settings from './pages/Settings';
 
 type Role = 'admin' | 'user';
+const icons = { dashboard: LayoutDashboard, agents: Bot, skills: Boxes, games: Gamepad2, builds: Hammer, settings: Settings2 };
 const adminPages = [
   { key: 'dashboard', label: '后台总览' },
   { key: 'agents', label: 'AI Agent' },
@@ -29,7 +33,7 @@ function readRoute() {
 export default function App() {
   const [route, setRoute] = useState(readRoute);
   const [role, setRole] = useState<Role | null>(null);
-  const [tokenInput, setTokenInput] = useState('');
+  const [toastHost, setToastHost] = useState<Element>(() => document.querySelector('dialog[open]') ?? document.body);
   const [checking, setChecking] = useState(true);
   const [loginError, setLoginError] = useState('');
   const [overview, setOverview] = useState<any>(null);
@@ -45,6 +49,14 @@ export default function App() {
     window.setTimeout(() => setToasts(current => current.filter(item => item.id !== id)), 4200);
   }, []);
 
+  useEffect(() => {
+    const updateToastHost = () => setToastHost(document.querySelector('dialog[open]') ?? document.body);
+    updateToastHost();
+    const observer = new MutationObserver(updateToastHost);
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open'] });
+    return () => observer.disconnect();
+  }, [role, route, checking, loginError]);
+
   const checkSession = useCallback(async () => {
     const id = ++sessionRequest.current;
     setChecking(true);
@@ -53,7 +65,6 @@ export default function App() {
       const session = await api.session();
       if (id === sessionRequest.current) {
         setRole(session.role);
-        setTokenInput('');
       }
     } catch (error) {
       if (id !== sessionRequest.current) return;
@@ -112,29 +123,15 @@ export default function App() {
     setToken('');
     setRole(null);
     setOverview(null);
-    setTokenInput('');
     setLoginError('');
     setToasts([]);
     window.location.hash = '/games';
   }
 
-  if (!role) return (
-    <main className="login-wrap">
-      <form className="login-card" onSubmit={event => {
-        event.preventDefault();
-        setToken(tokenInput.trim());
-        void checkSession();
-      }}>
-        <h1 className="page-title">登录宝拓游戏</h1>
-        <div className="field" style={{ marginTop: 20 }}>
-          <label htmlFor="access-token">访问令牌</label>
-          <input id="access-token" type="password" autoComplete="current-password" required value={tokenInput} onChange={event => setTokenInput(event.target.value)} />
-        </div>
-        {loginError && <p role="alert" className="alert error">{loginError}</p>}
-        <button className="btn primary" disabled={checking || !tokenInput.trim()}>{checking ? '验证中…' : '登录'}</button>
-      </form>
-    </main>
-  );
+  if (!role) return <Login checking={checking} error={loginError} onLogin={(token, remember) => {
+    setToken(token, remember);
+    void checkSession();
+  }} />;
 
   const props = { notify, refreshOverview: loadOverview };
   function renderPage() {
@@ -150,19 +147,33 @@ export default function App() {
   }
 
   return (
-    <div className="layout">
-      <aside className="sidebar">
-        <div className="brand"><div className="brand-mark">宝</div><div><div className="brand-name">宝拓游戏</div><div className="brand-sub">{adminArea ? '管理员后台' : '游戏工作区'}</div></div></div>
-        <nav className="nav" aria-label={adminArea ? '管理员后台' : '游戏工作区'}>
-          <a className={`nav-item ${adminArea ? '' : 'active'}`} href="#/games" aria-current={adminArea ? undefined : 'page'}>游戏工作区</a>
-          {role === 'admin' && (adminArea ? adminPages.map(item => (
-            <a key={item.key} href={`#/admin/${item.key}`} className={`nav-item ${page === item.key ? 'active' : ''}`} aria-current={page === item.key ? 'page' : undefined}>{item.label}</a>
-          )) : <a className="nav-item" href="#/admin">管理员后台</a>)}
-          <button type="button" className="btn ghost" onClick={logout}>退出登录</button>
-        </nav>
-      </aside>
-      <main className="main">{renderPage()}</main>
-      <div className="toast-wrap" aria-live="polite">{toasts.map(toast => <div key={toast.id} className={`toast ${toast.type}`}>{toast.message}</div>)}</div>
+    <div className={adminArea ? 'layout admin' : 'layout studio'}>
+      <header className="topbar">
+        <div className="bar-inner">
+          <a href="#/games" aria-label="宝拓游戏工作区"><Brand /></a>
+          <nav aria-label="切换工作区">
+            <a className="nav-item" href="#/games" aria-current={!adminArea ? 'page' : undefined}><Gamepad2 />游戏工作区</a>
+            {role === 'admin' && <a className="nav-item" href="#/admin" aria-current={adminArea ? 'page' : undefined}><Shield />管理员后台</a>}
+          </nav>
+          <div className="account"><span>{role === 'admin' ? '管理员' : '创作者'}</span>
+            <button type="button" className="icon-btn" aria-label="退出登录" title="退出登录" onClick={logout}><LogOut /></button>
+          </div>
+        </div>
+      </header>
+      <div className="shell">
+        {adminArea && <><aside className="sidebar">
+          <nav aria-label="后台导航">{adminPages.map(item => {
+            const Icon = icons[item.key];
+            return <a key={item.key} href={`#/admin/${item.key}`} className="nav-item" aria-current={page === item.key ? 'page' : undefined}><Icon />{item.label}</a>;
+          })}</nav>
+          <div className="sidebar-foot"><span className={`dot ${overview?.mcp?.running ? 'ok' : ''}`} /> MCP {overview?.mcp?.running ? '在线' : overview?.mcp?.enabled ? '离线' : '未启用'}</div>
+        </aside><div className="mobile-nav"><nav aria-label="后台导航">{adminPages.map(item => {
+          const Icon = icons[item.key];
+          return <a key={item.key} href={`#/admin/${item.key}`} className="nav-item" aria-current={page === item.key ? 'page' : undefined}><Icon />{item.label}</a>;
+        })}</nav></div></>}
+        <main className="main" key={adminArea ? page : 'studio'}>{renderPage()}</main>
+      </div>
+      {createPortal(<div className="toast-wrap" aria-live="polite">{toasts.map(toast => <div key={toast.id} className={`toast ${toast.type}`}>{toast.message}</div>)}</div>, toastHost)}
     </div>
   );
 }

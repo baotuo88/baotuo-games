@@ -1,3 +1,5 @@
+import { Bot, Boxes, Gamepad2, Hammer, Cpu, Activity, History } from 'lucide-react';
+import { LibraryPanel } from '../components/LibraryAction';
 import type { Notify } from '../components/ui';
 import { StatusBadge, fmtTime } from '../components/ui';
 
@@ -18,43 +20,42 @@ export default function Dashboard({
     <>
       <div className="page-head">
         <div>
-          <div className="page-title">宝拓游戏控制台</div>
+          <div className="page-title">后台总览</div>
           <div className="page-desc">
-            AI Agent 驱动的游戏创作、验证与发布平台。在这里配置 Agent、管理 Skills、生成游戏并触发 Docker 镜像自动构建。
+            查看游戏项目、运行服务与构建进度。
           </div>
         </div>
         <button className="btn primary" onClick={onOpenGame}>
-          创建游戏
+          管理游戏
         </button>
       </div>
 
       <div className="grid cols-4">
         <div className="card">
-          <div className="stat-label">AI Agent</div>
+          <div className="stat-label"><Bot size={17} />AI Agent</div>
           <div className="stat-value">{counts.agents}</div>
           <div className="stat-hint">已配置的模型 / CLI Agent</div>
         </div>
         <div className="card">
-          <div className="stat-label">Skills</div>
+          <div className="stat-label"><Boxes size={17} />Skills</div>
           <div className="stat-value">{counts.skills}</div>
           <div className="stat-hint">可热更新的技能包</div>
         </div>
         <div className="card">
-          <div className="stat-label">游戏项目</div>
+          <div className="stat-label"><Gamepad2 size={17} />游戏项目</div>
           <div className="stat-value">{counts.games}</div>
           <div className="stat-hint">含草稿与已发布游戏</div>
         </div>
         <div className="card">
-          <div className="stat-label">构建记录</div>
+          <div className="stat-label"><Hammer size={17} />构建记录</div>
           <div className="stat-value">{counts.builds}</div>
           <div className="stat-hint">GitHub Actions 触发的镜像构建</div>
         </div>
       </div>
 
       <div className="grid cols-2" style={{ marginTop: 18 }}>
-        <div className="card">
+        <LibraryPanel id="runtime-status" title="运行状态" icon={Activity}>
           <div className="row" style={{ marginBottom: 14 }}>
-            <h3>运行状态</h3>
             <div className="spacer" />
             <span className={`badge ${mcp.running ? 'success' : mcp.enabled ? 'danger' : ''}`}>
               <span className={`dot ${mcp.running ? 'ok' : mcp.enabled ? 'bad' : ''}`} />
@@ -74,10 +75,9 @@ export default function Dashboard({
             <span className="mono">{build.imagePrefix || '-'}</span>
           </div>
           {mcp.error && <div className="alert error" style={{ marginTop: 12 }}>{mcp.error}</div>}
-        </div>
+        </LibraryPanel>
 
-        <div className="card">
-          <h3 style={{ marginBottom: 14 }}>快速开始</h3>
+        <LibraryPanel id="quick-start" title="快速开始" icon={Cpu}>
           <div className="kv">
             <span>1. 配置 Agent</span>
             <a href="#/admin/agents">前往配置 →</a>
@@ -94,26 +94,20 @@ export default function Dashboard({
             <span>4. 触发 Docker 镜像构建</span>
             <a href="#/admin/builds">前往构建 →</a>
           </div>
-        </div>
+        </LibraryPanel>
       </div>
 
-      <div className="card" style={{ marginTop: 18 }}>
-        <div className="row" style={{ marginBottom: 14 }}>
-          <h3>最近游戏</h3>
-          <div className="spacer" />
-          <a href="#/admin/games" className="small">
-            查看全部 →
-          </a>
-        </div>
+      <LibraryPanel id="recent-games" title="最近游戏" icon={History} count={recent.length}>
+        <a className="recent-all" href="#/admin/games">查看全部 →</a>
         {recent.length === 0 ? (
-          <div className="empty">还没有游戏项目，点击右上角「创建游戏」开始。</div>
+          <div className="empty">还没有游戏项目。</div>
         ) : (
           <table className="table">
             <thead>
               <tr>
                 <th>标题</th>
                 <th>状态</th>
-                <th>MCP 游戏 ID</th>
+                <th className="optional-col">MCP 游戏 ID</th>
                 <th>更新时间</th>
               </tr>
             </thead>
@@ -124,14 +118,14 @@ export default function Dashboard({
                   <td>
                     <StatusBadge status={game.status} />
                   </td>
-                  <td className="mono">{game.mcpGameId || '-'}</td>
+                  <td className="mono optional-col">{game.mcpGameId || '-'}</td>
                   <td className="muted small">{fmtTime(game.updatedAt)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
-      </div>
+      </LibraryPanel>
     </>
   );
 }
