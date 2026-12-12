@@ -1,7 +1,6 @@
 services:
   api:
     image: ${IMAGE_PREFIX:-ghcr.io/baotuo88/baotuo-games}-backend:${TAG:-latest}
-
     restart: unless-stopped
     env_file:
       - .env
