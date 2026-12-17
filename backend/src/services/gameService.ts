@@ -106,6 +106,8 @@ export const gameService = {
       );
       throw Object.assign(new Error(error instanceof Error ? error.message : String(error)), {
         game,
+        status: (error as { retryable?: boolean } | null)?.retryable === true ? 504 : 502,
+        retryable: (error as { retryable?: boolean } | null)?.retryable === true,
       });
     }
 

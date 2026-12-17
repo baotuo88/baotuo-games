@@ -7,9 +7,21 @@ services:
     environment:
       DATA_DIR: /app/data
       SKILLS_DIR: /app/skills
+      # 使用独立 MCP 服务时改为 http；默认 stdio 保持兼容旧部署
+      MCP_TRANSPORT: ${MCP_TRANSPORT:-stdio}
+      MCP_URL: ${MCP_URL:-http://opengame-mcp:3100}
+      MCP_AUTH_TOKEN: ${MCP_AUTH_TOKEN:-}
+      MCP_TIMEOUT_MS: ${MCP_TIMEOUT_MS:-120000}
+      MCP_ENABLED: ${MCP_ENABLED:-false}
+    depends_on:
+      opengame-mcp:
+        condition: service_healthy
+        required: false
+        restart: true
     volumes:
       - ./data:/app/data
       - ./skills:/app/skills
+      # Needed only for MCP_TRANSPORT=stdio; remote HTTP mode uses the self-contained bridge image.
       - ${OPENGAME_PATH:-./opengame}:/app/opengame:ro
       - ${OPENGAME_DATA_PATH:-./opengame-data}:/app/opengame-data
     expose:
@@ -19,6 +31,60 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
+      start_period: 20s
+
+  # 可选：仅 --profile opengame 启用，不影响现有 api + web 部署。
+  opengame-mcp:
+    profiles: ["opengame"]
+    image: ${MCP_BRIDGE_IMAGE:-ghcr.io/baotuo88/baotuo-games-mcp-bridge}:${MCP_BRIDGE_TAG:-latest}
+    build:
+      context: ./mcp-bridge
+      args:
+        OPEN_GAME_REPO: ${OPENGAME_REPO:-https://github.com/nexu-io/opengame.git}
+        OPEN_GAME_REF: ${OPENGAME_REF:-020b931b7f74a6dec20cd546a1f70a322748a5ca}
+        NODE_IMAGE: ${OPENGAME_NODE_IMAGE:-node:26.11.1-bookworm-slim}
+    restart: unless-stopped
+    init: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${OPENGAME_MCP_MEM_LIMIT:-4g}
+    pids_limit: 1024
+    shm_size: 1g
+    working_dir: /app
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: ${MCP_PORT:-3100}
+      MCP_COMMAND: ${OPENGAME_MCP_COMMAND:-node}
+      MCP_ARGS: ${OPENGAME_MCP_ARGS:---experimental-strip-types,mcp.ts}
+      OPENGAME_ENTRY: /app/opengame
+      HYPERFRAMES_BROWSER_PATH: /usr/bin/chromium
+      HYPERFRAMES_FFMPEG_PATH: /usr/bin/ffmpeg
+      HYPERFRAMES_FFPROBE_PATH: /usr/bin/ffprobe
+      MCP_TIMEOUT_MS: ${MCP_TIMEOUT_MS:-120000}
+      MCP_MAX_BODY_BYTES: ${MCP_MAX_BODY_BYTES:-8388608}
+      MCP_MAX_RESPONSE_BYTES: ${MCP_MAX_RESPONSE_BYTES:-33554432}
+      MCP_AUTH_TOKEN: ${MCP_AUTH_TOKEN:?Set MCP_AUTH_TOKEN in .env to a long random secret}
+      MOTION_DATA_DIR: /app/opengame-data
+      HOME: /app/opengame-data/home
+      TMPDIR: /app/opengame-data/tmp
+      HYPERFRAMES_HEADLESS: "1"
+      HYPERFRAMES_DISABLE_GPU: "1"
+    volumes:
+      - ${OPENGAME_DATA_PATH:-./opengame-data}:/app/opengame-data
+    group_add:
+      - "${OPENGAME_DATA_GID:-1000}"
+    expose:
+      - "3100"
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+      - /run:size=64m
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch(`http://127.0.0.1:${process.env.PORT||3100}/health`).then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
       start_period: 20s
 
   web:

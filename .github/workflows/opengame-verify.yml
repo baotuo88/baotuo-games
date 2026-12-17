@@ -1,0 +1,42 @@
+name: opengame-mcp-compatibility
+
+on:
+  workflow_dispatch:
+    inputs:
+      opengame_ref:
+        description: Branch, tag, or commit SHA to test in the optional MCP image
+        required: true
+        default: 020b931b7f74a6dec20cd546a1f70a322748a5ca
+  pull_request:
+    paths:
+      - docker-compose.yml
+      - mcp-bridge/**
+      - .github/workflows/opengame-verify.yml
+
+permissions:
+  contents: read
+
+jobs:
+  compose-and-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select OpenGame revision
+        id: opengame
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            echo "ref=${{ inputs.opengame_ref }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "ref=020b931b7f74a6dec20cd546a1f70a322748a5ca" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Parse deployment files
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+          MCP_AUTH_TOKEN=ci-ephemeral docker compose --profile opengame config --quiet
+      - name: Build optional OpenGame MCP image
+        run: |
+          docker build --build-arg OPEN_GAME_REF='${{ steps.opengame.outputs.ref }}' \
+            --build-arg NODE_IMAGE=node:26.11.1-bookworm-slim \
+            -t baotu-mcp-bridge:ci ./mcp-bridge

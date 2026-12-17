@@ -36,9 +36,11 @@ workspaceRouter.post(
         game = await gameService.createWithMcp(input);
       } catch (error) {
         const failed = (error as { game?: GameRecord } | null)?.game;
-        res.status(502).json({
-          error: admin ? (error instanceof Error ? error.message : String(error)) : '游戏创建失败',
-          game: admin || !failed ? failed : gameSummary(failed),
+        const retryable = (error as { retryable?: boolean } | null)?.retryable === true;
+        res.status(retryable ? 504 : 502).json({
+          error: admin ? (error instanceof Error ? error.message : String(error)) : retryable ? '游戏生成超时，可查看项目状态后重试' : '游戏创建失败',
+          ...(failed ? { game: admin ? failed : gameSummary(failed) } : {}),
+          ...(retryable ? { retryable: true } : {}),
         });
         return;
       }

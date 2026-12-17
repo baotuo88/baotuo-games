@@ -33,10 +33,12 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run typecheck
+      - name: Check MCP bridge TypeScript syntax
+        run: node --experimental-strip-types --check mcp-bridge/src/index.ts
       - name: Validate Docker Compose configuration
         run: |
           cp .env.example .env
-          docker compose config --quiet
+          docker compose config --quiet --profile opengame
 
   build:
     needs: verify
@@ -50,6 +52,8 @@ jobs:
             context: ./backend
           - component: frontend
             context: ./frontend
+          - component: mcp-bridge
+            context: ./mcp-bridge
     steps:
       - name: Checkout
         uses: actions/checkout@v4

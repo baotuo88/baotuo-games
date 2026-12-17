@@ -10,8 +10,12 @@ export function errorHandler(
   res: Response,
   _next: NextFunction,
 ): void {
-  const candidate = error as { status?: number; statusCode?: number; type?: string } | null;
+  const candidate = error as { status?: number; statusCode?: number; type?: string; retryable?: boolean } | null;
   const code = Number(candidate?.statusCode ?? candidate?.status);
+  if (candidate?.retryable === true || candidate?.type === 'request.aborted' || (error instanceof Error && /timeout|timed out|ETIMEDOUT/i.test(error.message))) {
+    res.status(504).json({ error: '上游 MCP 请求超时，可查看项目状态后重试', retryable: true });
+    return;
+  }
   if (code === 502) {
     res.status(502).json({ error: '上游服务执行失败' });
     return;

@@ -37,6 +37,9 @@ export function createApp(): Express {
   if (config.nodeEnv === 'production' && !config.adminToken) {
     throw new Error('生产环境必须配置 ADMIN_TOKEN');
   }
+  if (config.mcp.enabled && config.mcp.transport === 'http' && !config.mcp.authToken) {
+    throw new Error('HTTP MCP 模式必须设置 MCP_AUTH_TOKEN');
+  }
   if (config.userToken && config.userToken === config.adminToken) {
     throw new Error('USER_TOKEN 必须与 ADMIN_TOKEN 不同');
   }

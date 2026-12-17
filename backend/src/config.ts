@@ -41,6 +41,9 @@ export const config = {
     .filter(Boolean),
   mcp: {
     enabled: readBool(process.env.MCP_ENABLED, false),
+    transport: process.env.MCP_TRANSPORT === 'http' ? 'http' : 'stdio',
+    url: (process.env.MCP_URL || 'http://opengame-mcp:3100').replace(/\/+$/, ''),
+    authToken: process.env.MCP_AUTH_TOKEN || '',
     command: process.env.MCP_COMMAND || 'node',
     args: (process.env.MCP_ARGS || '')
       .split(',')

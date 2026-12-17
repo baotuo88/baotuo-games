@@ -1,0 +1,13 @@
+{
+  "name": "baotu-mcp-bridge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone stdio-to-HTTP MCP bridge for OpenGame",
+  "engines": { "node": ">=22.18.0" },
+  "scripts": {
+    "start": "node --experimental-strip-types src/index.ts",
+    "typecheck": "node --experimental-strip-types --check src/index.ts",
+    "test": "node test-integration.mjs"
+  }
+}
