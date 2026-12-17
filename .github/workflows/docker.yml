@@ -38,6 +38,7 @@ jobs:
       - name: Validate Docker Compose configuration
         run: |
           cp .env.example .env
+          sed -i 's/^MCP_AUTH_TOKEN=.*/MCP_AUTH_TOKEN=ci-ephemeral/' .env
           docker compose config --quiet --profile opengame
 
   build:

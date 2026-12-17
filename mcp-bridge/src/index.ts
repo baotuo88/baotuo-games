@@ -15,6 +15,7 @@ const args = (process.env.MCP_ARGS || '')
   .map((value) => value.trim())
   .filter(Boolean);
 const authToken = process.env.MCP_AUTH_TOKEN || '';
+if (!authToken) throw new Error('MCP_AUTH_TOKEN is required');
 
 if (!Number.isInteger(PORT) || PORT < 0 || PORT > 65535) throw new Error('PORT must be an integer from 0 to 65535');
 if (!Number.isSafeInteger(MAX_BODY) || MAX_BODY < 1) throw new Error('MCP_MAX_BODY_BYTES must be a positive integer');
